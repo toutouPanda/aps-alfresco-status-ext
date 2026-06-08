@@ -1,0 +1,253 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn2:definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:activiti="http://activiti.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" typeLanguage="http://www.w3.org/2001/XMLSchema" expressionLanguage="http://www.w3.org/1999/XPath" targetNamespace="http://www.activiti.org/test" xmlns:modeler="http://activiti.com/modeler" modeler:version="1.0en" modeler:exportDateTime="20260601130000000" modeler:modelId="54" modeler:modelVersion="1" modeler:modelLastUpdated="1780300000000" modeler:diagramRenderVersion="1.0">
+  <bpmn2:process id="validationRevisionDocument" name="Validation Revision Document" isExecutable="true">
+    <extensionElements>
+      <modeler:deleteallvariables xmlns:modeler="http://activiti.com/modeler" modeler:deleteallvariables="false"/>
+      <modeler:executionvariables xmlns:modeler="http://activiti.com/modeler" modeler:variableName="bpm_package" modeler:variableType="string"/>
+      <modeler:executionvariables xmlns:modeler="http://activiti.com/modeler" modeler:variableName="statusValue" modeler:variableType="string"/>
+    </extensionElements>
+    <bpmn2:startEvent id="startEvent" name="Lancement WF" activiti:initiator="initiator" activiti:formKey="54">
+      <extensionElements>
+        <modeler:form-reference-id><![CDATA[54]]></modeler:form-reference-id>
+        <modeler:form-reference-name><![CDATA[Lancement WF]]></modeler:form-reference-name>
+        <modeler:editor-resource-id><![CDATA[startEvent]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:outgoing>flow1</bpmn2:outgoing>
+    </bpmn2:startEvent>
+    <bpmn2:sequenceFlow id="flow1" sourceRef="startEvent" targetRef="setStatusAValider">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow1]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:serviceTask id="setStatusAValider" name="MAJ statut A valider" activiti:async="true" activiti:delegateExpression="${setStatusAValiderDelegate}">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[setStatusAValider]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:incoming>flow1</bpmn2:incoming>
+      <bpmn2:outgoing>flow3</bpmn2:outgoing>
+    </bpmn2:serviceTask>
+    <bpmn2:sequenceFlow id="flow3" sourceRef="setStatusAValider" targetRef="validationTask">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow3]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:userTask id="validationTask" name="Validation" activiti:async="true" activiti:assignee="$INITIATOR" activiti:formKey="55">
+      <extensionElements>
+        <activiti:executionListener event="start" class="com.activiti.runtime.activiti.ContentProcessorExecutionListener">
+          <activiti:field name="externalContentHandler">
+            <activiti:expression><![CDATA[${externalContentHandler}]]></activiti:expression>
+          </activiti:field>
+        </activiti:executionListener>
+        <modeler:allow-send-email><![CDATA[true]]></modeler:allow-send-email>
+        <modeler:form-reference-id><![CDATA[55]]></modeler:form-reference-id>
+        <modeler:form-reference-name><![CDATA[Validation]]></modeler:form-reference-name>
+        <modeler:activiti-idm-initiator><![CDATA[true]]></modeler:activiti-idm-initiator>
+        <modeler:initiator-can-complete><![CDATA[true]]></modeler:initiator-can-complete>
+        <modeler:deactivate-user-task-reassignment><![CDATA[false]]></modeler:deactivate-user-task-reassignment>
+        <modeler:editor-resource-id><![CDATA[validationTask]]></modeler:editor-resource-id>
+        <modeler:ignore-listener-on-import><![CDATA[com.activiti.runtime.activiti.ContentProcessorExecutionListener]]></modeler:ignore-listener-on-import>
+      </extensionElements>
+      <bpmn2:incoming>flow3</bpmn2:incoming>
+      <bpmn2:outgoing>flow4</bpmn2:outgoing>
+    </bpmn2:userTask>
+    <bpmn2:sequenceFlow id="flow4" sourceRef="validationTask" targetRef="reviewGateway">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow4]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:exclusiveGateway id="reviewGateway" name="Decision" activiti:async="true" default="flow6">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[reviewGateway]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:incoming>flow4</bpmn2:incoming>
+      <bpmn2:outgoing>flow5</bpmn2:outgoing>
+      <bpmn2:outgoing>flow6</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:sequenceFlow id="flow5" name="Valide" sourceRef="reviewGateway" targetRef="setStatusValide">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow5]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression"><![CDATA[${statusValue == 'Validé'}]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="flow6" name="Refuse" sourceRef="reviewGateway" targetRef="setStatusRejete">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow6]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:serviceTask id="setStatusValide" name="MAJ statut Valide" activiti:async="true" activiti:delegateExpression="${setStatusValideDelegate}">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[setStatusValide]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:incoming>flow5</bpmn2:incoming>
+      <bpmn2:outgoing>flow7</bpmn2:outgoing>
+    </bpmn2:serviceTask>
+    <bpmn2:sequenceFlow id="flow7" sourceRef="setStatusValide" targetRef="notifDocumentValide">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow7]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:userTask id="notifDocumentValide" name="Document Valide" activiti:async="true" activiti:assignee="$INITIATOR" activiti:formKey="55">
+      <extensionElements>
+        <activiti:executionListener event="start" class="com.activiti.runtime.activiti.ContentProcessorExecutionListener">
+          <activiti:field name="externalContentHandler">
+            <activiti:expression><![CDATA[${externalContentHandler}]]></activiti:expression>
+          </activiti:field>
+        </activiti:executionListener>
+        <modeler:allow-send-email><![CDATA[true]]></modeler:allow-send-email>
+        <modeler:form-reference-id><![CDATA[55]]></modeler:form-reference-id>
+        <modeler:form-reference-name><![CDATA[Validation]]></modeler:form-reference-name>
+        <modeler:activiti-idm-initiator><![CDATA[true]]></modeler:activiti-idm-initiator>
+        <modeler:initiator-can-complete><![CDATA[true]]></modeler:initiator-can-complete>
+        <modeler:deactivate-user-task-reassignment><![CDATA[false]]></modeler:deactivate-user-task-reassignment>
+        <modeler:editor-resource-id><![CDATA[notifDocumentValide]]></modeler:editor-resource-id>
+        <modeler:ignore-listener-on-import><![CDATA[com.activiti.runtime.activiti.ContentProcessorExecutionListener]]></modeler:ignore-listener-on-import>
+      </extensionElements>
+      <bpmn2:incoming>flow7</bpmn2:incoming>
+      <bpmn2:outgoing>flow8</bpmn2:outgoing>
+    </bpmn2:userTask>
+    <bpmn2:sequenceFlow id="flow8" sourceRef="notifDocumentValide" targetRef="joinGateway">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow8]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:serviceTask id="setStatusRejete" name="MAJ statut Rejete" activiti:async="true" activiti:delegateExpression="${setStatusRejeteDelegate}">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[setStatusRejete]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:incoming>flow6</bpmn2:incoming>
+      <bpmn2:outgoing>flow9</bpmn2:outgoing>
+    </bpmn2:serviceTask>
+    <bpmn2:sequenceFlow id="flow9" sourceRef="setStatusRejete" targetRef="notifDocumentRefuse">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow9]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:userTask id="notifDocumentRefuse" name="Document Refuse" activiti:async="true" activiti:assignee="$INITIATOR" activiti:formKey="55">
+      <extensionElements>
+        <activiti:executionListener event="start" class="com.activiti.runtime.activiti.ContentProcessorExecutionListener">
+          <activiti:field name="externalContentHandler">
+            <activiti:expression><![CDATA[${externalContentHandler}]]></activiti:expression>
+          </activiti:field>
+        </activiti:executionListener>
+        <modeler:allow-send-email><![CDATA[true]]></modeler:allow-send-email>
+        <modeler:form-reference-id><![CDATA[55]]></modeler:form-reference-id>
+        <modeler:form-reference-name><![CDATA[Validation]]></modeler:form-reference-name>
+        <modeler:activiti-idm-initiator><![CDATA[true]]></modeler:activiti-idm-initiator>
+        <modeler:initiator-can-complete><![CDATA[true]]></modeler:initiator-can-complete>
+        <modeler:deactivate-user-task-reassignment><![CDATA[false]]></modeler:deactivate-user-task-reassignment>
+        <modeler:editor-resource-id><![CDATA[notifDocumentRefuse]]></modeler:editor-resource-id>
+        <modeler:ignore-listener-on-import><![CDATA[com.activiti.runtime.activiti.ContentProcessorExecutionListener]]></modeler:ignore-listener-on-import>
+      </extensionElements>
+      <bpmn2:incoming>flow9</bpmn2:incoming>
+      <bpmn2:outgoing>flow10</bpmn2:outgoing>
+    </bpmn2:userTask>
+    <bpmn2:sequenceFlow id="flow10" sourceRef="notifDocumentRefuse" targetRef="joinGateway">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow10]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:exclusiveGateway id="joinGateway" name="Join">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[joinGateway]]></modeler:editor-resource-id>
+      </extensionElements>
+      <bpmn2:incoming>flow8</bpmn2:incoming>
+      <bpmn2:incoming>flow10</bpmn2:incoming>
+      <bpmn2:outgoing>flow11</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:sequenceFlow id="flow11" sourceRef="joinGateway" targetRef="endEvent">
+      <extensionElements>
+        <modeler:editor-resource-id><![CDATA[flow11]]></modeler:editor-resource-id>
+      </extensionElements>
+    </bpmn2:sequenceFlow>
+    <bpmn2:endEvent id="endEvent" name="End" activiti:async="true">
+      <extensionElements>
+        <activiti:executionListener event="start" class="com.activiti.runtime.activiti.ContentProcessorExecutionListener">
+          <activiti:field name="externalContentHandler">
+            <activiti:expression><![CDATA[${externalContentHandler}]]></activiti:expression>
+          </activiti:field>
+        </activiti:executionListener>
+        <modeler:editor-resource-id><![CDATA[endEvent]]></modeler:editor-resource-id>
+        <modeler:ignore-listener-on-import><![CDATA[com.activiti.runtime.activiti.ContentProcessorExecutionListener]]></modeler:ignore-listener-on-import>
+      </extensionElements>
+      <bpmn2:incoming>flow11</bpmn2:incoming>
+    </bpmn2:endEvent>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_validationRevision">
+    <bpmndi:BPMNPlane bpmnElement="validationRevisionDocument" id="BPMNPlane_validationRevision">
+      <bpmndi:BPMNShape bpmnElement="startEvent" id="BPMNShape_startEvent">
+        <omgdc:Bounds height="30.0" width="30.0" x="60.0" y="195.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="setStatusAValider" id="BPMNShape_setStatusAValider">
+        <omgdc:Bounds height="80.0" width="160.0" x="150.0" y="170.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="validationTask" id="BPMNShape_validationTask">
+        <omgdc:Bounds height="80.0" width="160.0" x="370.0" y="170.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="reviewGateway" id="BPMNShape_reviewGateway" isMarkerVisible="true">
+        <omgdc:Bounds height="40.0" width="40.0" x="590.0" y="190.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="setStatusValide" id="BPMNShape_setStatusValide">
+        <omgdc:Bounds height="80.0" width="160.0" x="690.0" y="80.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="notifDocumentValide" id="BPMNShape_notifDocumentValide">
+        <omgdc:Bounds height="80.0" width="160.0" x="910.0" y="80.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="setStatusRejete" id="BPMNShape_setStatusRejete">
+        <omgdc:Bounds height="80.0" width="160.0" x="690.0" y="300.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="notifDocumentRefuse" id="BPMNShape_notifDocumentRefuse">
+        <omgdc:Bounds height="80.0" width="160.0" x="910.0" y="300.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="joinGateway" id="BPMNShape_joinGateway" isMarkerVisible="true">
+        <omgdc:Bounds height="40.0" width="40.0" x="1140.0" y="190.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="endEvent" id="BPMNShape_endEvent">
+        <omgdc:Bounds height="28.0" width="28.0" x="1240.0" y="196.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow1" id="BPMNEdge_flow1">
+        <omgdi:waypoint x="90.0" y="210.0"/>
+        <omgdi:waypoint x="150.0" y="210.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow3" id="BPMNEdge_flow3">
+        <omgdi:waypoint x="310.0" y="210.0"/>
+        <omgdi:waypoint x="370.0" y="210.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow4" id="BPMNEdge_flow4">
+        <omgdi:waypoint x="530.0" y="210.0"/>
+        <omgdi:waypoint x="590.0" y="210.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow5" id="BPMNEdge_flow5">
+        <omgdi:waypoint x="610.0" y="190.0"/>
+        <omgdi:waypoint x="610.0" y="120.0"/>
+        <omgdi:waypoint x="690.0" y="120.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow6" id="BPMNEdge_flow6">
+        <omgdi:waypoint x="610.0" y="230.0"/>
+        <omgdi:waypoint x="610.0" y="340.0"/>
+        <omgdi:waypoint x="690.0" y="340.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow7" id="BPMNEdge_flow7">
+        <omgdi:waypoint x="850.0" y="120.0"/>
+        <omgdi:waypoint x="910.0" y="120.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow8" id="BPMNEdge_flow8">
+        <omgdi:waypoint x="1070.0" y="120.0"/>
+        <omgdi:waypoint x="1160.0" y="120.0"/>
+        <omgdi:waypoint x="1160.0" y="190.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow9" id="BPMNEdge_flow9">
+        <omgdi:waypoint x="850.0" y="340.0"/>
+        <omgdi:waypoint x="910.0" y="340.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow10" id="BPMNEdge_flow10">
+        <omgdi:waypoint x="1070.0" y="340.0"/>
+        <omgdi:waypoint x="1160.0" y="340.0"/>
+        <omgdi:waypoint x="1160.0" y="230.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow11" id="BPMNEdge_flow11">
+        <omgdi:waypoint x="1180.0" y="210.0"/>
+        <omgdi:waypoint x="1240.0" y="210.0"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

@@ -1,0 +1,15 @@
+# =====================================================================
+# Proprietes a AJOUTER dans activiti-app.properties de ton APS
+# (tomcat/lib/activiti-app.properties)
+# NE PAS commiter les mots de passe dans un repo.
+# =====================================================================
+
+# --- ACS : mise a jour de natran:status via REST API v1 ---
+alfresco.rest.baseUrl=http://alfresco.fr:8080/alfresco
+alfresco.rest.serviceUser=svc-aps
+alfresco.rest.servicePassword=CHANGE_ME
+
+# --- Variable de process (fallback si RelatedContentService ne trouve rien) ---
+# "bpm_package"    : parse le JSON APS {"data":[{"sourceId":"workspace://..."}]}
+# "alfrescoNodeId" : UUID brut ou nodeRef  (defaut si propriete absente)
+alfresco.nodeId.variable=bpm_package
