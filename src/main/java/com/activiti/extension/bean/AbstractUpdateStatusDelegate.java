@@ -42,12 +42,18 @@ public abstract class AbstractUpdateStatusDelegate implements JavaDelegate {
                 ". Verifier que le document est un contenu Alfresco (pas un upload local).");
         }
 
+        beforeStatusUpdate(execution, nodeId, status);
+
         alfrescoClient.updateProperty(nodeId, STATUS_PROPERTY, status);
         log.info("[{}] {} = '{}' sur node={}", getClass().getSimpleName(), STATUS_PROPERTY, status, nodeId);
 
         afterStatusUpdate(execution, nodeId, status);
     }
 
+    /** Hook pré-MAJ. No-op par défaut. Surcharger pour valider avant d'écrire le statut. */
+    protected void beforeStatusUpdate(DelegateExecution execution, String nodeId, String status) {}
+
+    /** Hook post-MAJ. No-op par défaut. */
     protected void afterStatusUpdate(DelegateExecution execution, String nodeId, String status) {}
 
     // -------------------------------------------------------------------------

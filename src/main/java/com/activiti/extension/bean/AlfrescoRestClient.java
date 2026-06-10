@@ -13,9 +13,13 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component("alfrescoRestClient")
@@ -108,19 +112,24 @@ public class AlfrescoRestClient {
     /**
      * PUT /nodes/{id}/content?majorVersion=true&comment=...
      * Content-Type: <mimeType>
+     *
+     * UriComponentsBuilder + URI (pas String) pour que RestTemplate
+     * n'interprète pas les accents comme template → encodage correct.
      */
     public void updateNodeContent(String nodeId, byte[] content, String mimeType,
                                   boolean majorVersion, String comment) {
-        String url = nodes(nodeId) + "/content"
-                + "?majorVersion=" + majorVersion
-                + "&comment=" + encode(comment);
+        // Variables URI → encode automatiquement les accents et caractères spéciaux
+        URI uri = UriComponentsBuilder.fromHttpUrl(nodes(nodeId) + "/content")
+                .queryParam("majorVersion", "{mv}")
+                .queryParam("comment", "{c}")
+                .build(majorVersion, comment);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType(mimeType));
         headers.set(HttpHeaders.AUTHORIZATION, basicAuth());
 
         try {
-            rest.exchange(url, HttpMethod.PUT, new HttpEntity<>(content, headers), String.class);
+            rest.exchange(uri, HttpMethod.PUT, new HttpEntity<>(content, headers), String.class);
         } catch (HttpClientErrorException e) {
             log.error("ACS PUT content {} — node='{}'", e.getStatusCode().value(), nodeId);
             throw e;
@@ -195,19 +204,26 @@ public class AlfrescoRestClient {
      */
     public String findPublicationFolder(String appId, String excludeNodeId) {
         String url = baseUrl + "/api/-default-/public/search/versions/1/search";
-        String query = "TYPE:\"natran:application\" AND natran:app_id:\"" + appId + "\"";
-        String body = "{\"query\":{\"query\":\"" + query + "\",\"language\":\"afts\"}}";
+
+        // ObjectMapper gère l'échappement des guillemets dans la valeur AFTS
+        String aftsQuery = "=TYPE:\"natran:application\" AND =natran:app_id:\"" + appId + "\"";
+        Map<String, Object> body = Collections.singletonMap(
+                "query", Map.of("query", aftsQuery, "language", "afts"));
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set(HttpHeaders.AUTHORIZATION, basicAuth());
 
         try {
+            String bodyJson = mapper.writeValueAsString(body);
+            log.info("findPublicationFolder: appId='{}' excludeNodeId='{}' body={}", appId, excludeNodeId, bodyJson);
             ResponseEntity<String> resp = rest.exchange(url, HttpMethod.POST,
-                    new HttpEntity<>(body, headers), String.class);
+                    new HttpEntity<>(bodyJson, headers), String.class);
+            log.info("findPublicationFolder: response={}", resp.getBody());
             JsonNode entries = mapper.readTree(resp.getBody()).path("list").path("entries");
             for (JsonNode e : entries) {
                 String id = e.path("entry").path("id").asText();
+                log.info("findPublicationFolder: entry id='{}' equals_exclude={}", id, id.equals(excludeNodeId));
                 if (!id.equals(excludeNodeId)) return id;
             }
             log.warn("ACS search : aucun dossier natran:application trouvé pour appId='{}' (hors parent)", appId);
@@ -239,43 +255,72 @@ public class AlfrescoRestClient {
     }
 
     // -------------------------------------------------------------------------
-    // Upload
+    // Upload / création de nœud
     // -------------------------------------------------------------------------
 
     /**
-     * POST /nodes/{parentId}/children  (multipart/form-data)
-     * Crée un nouveau document dans le dossier parent.
+     * Crée un nœud avec type et métadonnées, puis upload son contenu.
+     *
+     * Étape 1 — POST /nodes/{parentId}/children  JSON
+     *   body: { "name", "nodeType", "properties": {...natran:...} }
+     *   → crée le nœud vide avec le bon type et les bonnes métadonnées
+     *
+     * Étape 2 — PUT /nodes/{newId}/content?majorVersion=true
+     *   → attache le contenu binaire et crée la première version majeure
+     *
      * Retourne le nodeId du nœud créé.
      */
     public String uploadNode(String parentId, String name, byte[] content,
-                             String mimeType, boolean majorVersion) {
-        String url = nodes(parentId) + "/children"
-                + (majorVersion ? "?majorVersion=true" : "");
+                             String mimeType, boolean majorVersion,
+                             String nodeType, Map<String, Object> properties) {
+        // Étape 1 : créer le nœud avec type + métadonnées
+        String createUrl = nodes(parentId) + "/children";
+        Map<String, Object> createBody = new LinkedHashMap<>();
+        createBody.put("name", name);
+        createBody.put("nodeType", nodeType != null ? nodeType : "cm:content");
+        if (properties != null && !properties.isEmpty()) {
+            createBody.put("properties", properties);
+        }
 
-        ByteArrayResource resource = new ByteArrayResource(content) {
-            @Override public String getFilename() { return name; }
-        };
-
-        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
-        form.add("filedata", resource);
-        form.add("name", name);
-        form.add("nodeType", "cm:content");
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        headers.set(HttpHeaders.AUTHORIZATION, basicAuth());
+        HttpHeaders jsonHeaders = new HttpHeaders();
+        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+        jsonHeaders.set(HttpHeaders.AUTHORIZATION, basicAuth());
 
         try {
-            ResponseEntity<String> resp = rest.exchange(url, HttpMethod.POST,
-                    new HttpEntity<>(form, headers), String.class);
+            ResponseEntity<String> resp = rest.exchange(createUrl, HttpMethod.POST,
+                    new HttpEntity<>(mapper.writeValueAsString(createBody), jsonHeaders), String.class);
             String nodeId = mapper.readTree(resp.getBody()).path("entry").path("id").asText();
-            log.info("ACS upload OK : '{}' → node='{}'", name, nodeId);
+            log.info("ACS nœud créé : '{}' type='{}' → node='{}'", name, nodeType, nodeId);
+
+            // Étape 2 : uploader le contenu (crée la version 1.0)
+            updateNodeContent(nodeId, content, mimeType, majorVersion, "Validé");
             return nodeId;
         } catch (HttpClientErrorException e) {
             log.error("ACS upload {} — parent='{}' name='{}'", e.getStatusCode().value(), parentId, name);
             throw e;
         } catch (Exception e) {
             throw new RuntimeException("Erreur upload ACS parent=" + parentId + " name=" + name, e);
+        }
+    }
+
+    /**
+     * Met à jour les propriétés d'un nœud existant.
+     * PUT /nodes/{nodeId}  body: { "properties": {...} }
+     */
+    public void updateNodeProperties(String nodeId, Map<String, Object> properties) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(HttpHeaders.AUTHORIZATION, basicAuth());
+
+        try {
+            Map<String, Object> body = Collections.singletonMap("properties", properties);
+            rest.exchange(nodes(nodeId), HttpMethod.PUT,
+                    new HttpEntity<>(mapper.writeValueAsString(body), headers), String.class);
+        } catch (HttpClientErrorException e) {
+            log.error("ACS updateNodeProperties {} — node='{}'", e.getStatusCode().value(), nodeId);
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur update properties ACS node=" + nodeId, e);
         }
     }
 

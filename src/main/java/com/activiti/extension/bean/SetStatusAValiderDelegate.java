@@ -3,6 +3,7 @@ package com.activiti.extension.bean;
 import com.activiti.domain.idm.Group;
 import com.activiti.service.api.GroupService;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.activiti.engine.ActivitiException;
 import org.activiti.engine.delegate.DelegateExecution;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -21,18 +22,36 @@ public class SetStatusAValiderDelegate extends AbstractUpdateStatusDelegate {
     }
 
     @Override
+    protected void beforeStatusUpdate(DelegateExecution execution, String nodeId, String status) {
+        JsonNode props       = alfrescoClient.getNodeEntry(nodeId).path("properties");
+        String emitter       = props.path("natran:emitter").asText("");
+        String applicationId = props.path("natran:application_id").asText("");
+        String docType       = props.path("natran:doc_type").asText("");
+        String currentStatus = props.path("natran:status").asText("");
+
+        validateMetadata(nodeId, emitter, applicationId, docType, currentStatus);
+    }
+
+    @Override
     protected void afterStatusUpdate(DelegateExecution execution, String nodeId, String status) {
-        JsonNode entry = alfrescoClient.getNodeEntry(nodeId);
-        String emitter = entry.path("properties").path("natran:emitter").asText("");
+        JsonNode entry       = alfrescoClient.getNodeEntry(nodeId);
+        JsonNode props       = entry.path("properties");
+        String docName       = entry.path("name").asText();
+        String emitter       = props.path("natran:emitter").asText("");
+        String applicationId = props.path("natran:application_id").asText("");
+
+        // Variables EL pour les titres de tâches : ${nomDocument}, ${docApplication}
+        execution.setVariable("nomDocument",    docName);
+        execution.setVariable("docApplication", applicationId);
 
         String entityName;
         if ("Natran".equals(emitter)) {
             entityName = "CAPGEMINI";
-        } else if ("CAPGEMINI".equals(emitter)) {
+        } else if ("Capgemini".equals(emitter)) {
             String parentId = entry.path("parentId").asText();
             JsonNode parentEntry = alfrescoClient.getNodeEntry(parentId);
             String appType = parentEntry.path("properties").path("natran:app_type").asText("");
-            entityName = "NATRAN".equals(appType) ? "CAPGEMINI" : "NATRAN";
+            entityName = "Natran".equals(appType) ? "NATRAN" : "CAPGEMINI";
         } else {
             entityName = "NATRAN";
         }
@@ -46,6 +65,35 @@ public class SetStatusAValiderDelegate extends AbstractUpdateStatusDelegate {
         execution.setVariable("groupeSecondaire", resolveGroupId(nomSecondaire));
 
         log.info("[SetStatusAValiderDelegate] groupeValideur={} groupeSecondaire={}", nomValideur, nomSecondaire);
+    }
+
+    /**
+     * Vérifie les prérequis métier avant de lancer le workflow.
+     * Lève une ActivitiException (type natif Activiti — bloque le process) si :
+     *   - natran:application_id, natran:emitter ou natran:doc_type sont nuls/vides
+     *   - natran:status vaut déjà "A valider" ou "Archivé"
+     */
+    private void validateMetadata(String nodeId, String emitter, String applicationId,
+                                   String docType, String currentStatus) {
+        StringBuilder errors = new StringBuilder();
+
+        if (applicationId.isBlank())
+            errors.append("natran:application_id manquant; ");
+        if (emitter.isBlank())
+            errors.append("natran:emitter manquant; ");
+        if (docType.isBlank())
+            errors.append("natran:doc_type manquant; ");
+        if ("A valider".equals(currentStatus))
+            errors.append("document déjà en statut 'A valider'; ");
+        if ("Archivé".equals(currentStatus))
+            errors.append("document archivé, workflow impossible; ");
+
+        if (errors.length() > 0) {
+            String msg = "[SetStatusAValiderDelegate] Validation échouée pour node='" + nodeId
+                    + "' : " + errors.toString().stripTrailing().replaceAll(";$", "");
+            log.error(msg);
+            throw new RuntimeException(msg);
+        }
     }
 
     /**

@@ -13,6 +13,8 @@ public class SetStatusRejeteDelegate extends AbstractUpdateStatusDelegate {
 
     @Override
     protected void afterStatusUpdate(DelegateExecution execution, String nodeId, String status) {
-        log.info("[SetStatusRejeteDelegate] Transition terminee : node='{}' mis en statut '{}'", nodeId, status);
+        alfrescoClient.createMajorVersion(nodeId, "Rejeté");
+        execution.setVariable("decision", "Refusé");
+        log.info("[SetStatusRejeteDelegate] Version majeure créée (Rejeté) : node='{}'", nodeId);
     }
 }
